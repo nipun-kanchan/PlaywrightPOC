@@ -8,8 +8,52 @@ Given("product id {int}", function (
   this.ecommercePage.setProductId(productId);
 });
 
+Given(
+  "product title {string} and price {int}",
+  function (this: ApiContext, title: string, price: number) {
+    this.ecommercePage.setCreateProductRequest(title, price);
+  }
+);
+
+Given(
+  "product id {int} with title {string} and price {int}",
+  function (
+    this: ApiContext,
+    productId: number,
+    title: string,
+    price: number
+  ) {
+    this.ecommercePage.setProductId(productId);
+    this.ecommercePage.setProductUpdateRequest(title, price);
+  }
+);
+
+Given(
+  "product id {int} with price {int}",
+  function (this: ApiContext, productId: number, price: number) {
+    this.ecommercePage.setProductId(productId);
+    this.ecommercePage.setProductPatchRequest(price);
+  }
+);
+
 When("I request the product details", async function (this: ApiContext) {
   await this.ecommercePage.fetchProduct();
+});
+
+When("I create the product", async function (this: ApiContext) {
+  await this.ecommercePage.createProduct();
+});
+
+When("I replace the product with PUT", async function (this: ApiContext) {
+  await this.ecommercePage.replaceProduct();
+});
+
+When("I update the product with PATCH", async function (this: ApiContext) {
+  await this.ecommercePage.patchProduct();
+});
+
+When("I delete the product", async function (this: ApiContext) {
+  await this.ecommercePage.deleteProduct();
 });
 
 Then(
@@ -26,30 +70,4 @@ Then(
   }
 );
 
-Given(
-  "user {int} wants product {int} with quantity {int}",
-  function (
-    this: ApiContext,
-    userId: number,
-    productId: number,
-    quantity: number
-  ) {
-    this.ecommercePage.setCartRequest(userId, productId, quantity);
-  }
-);
 
-When("I add the product to the cart", async function (this: ApiContext) {
-  await this.ecommercePage.addProductToCart();
-});
-
-Then(
-  "the cart response should contain product {int} with quantity {int} for user {int}",
-  function (
-    this: ApiContext,
-    productId: number,
-    quantity: number,
-    userId: number
-  ) {
-    this.ecommercePage.assertCartContainsProduct(userId, productId, quantity);
-  }
-);

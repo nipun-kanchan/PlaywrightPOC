@@ -7,29 +7,20 @@ import {
   type APIResponse
 } from "playwright";
 
-interface CartProduct {
-  id?: number;
-  productId?: number;
-  quantity: number;
-}
-
 interface ApiResponseBody {
-  id: number;
-  userId?: number;
-  products?: CartProduct[];
-}
-
-interface CartRequest {
-  userId: number;
-  productId: number;
-  quantity: number;
+  id?: number;
+  title?: string;
+  price?: number;
+  isDeleted?: boolean;
 }
 
 export class EcommercePage {
   private productId: number | undefined;
-  private cartRequest: CartRequest | undefined;
+  private createProductRequest: { title: string; price: number } | undefined;
+  private productUpdateRequest: { title: string; price: number } | undefined;
+  private productPatchRequest: { price: number } | undefined;
   private response: APIResponse | undefined;
-  private responseBody: ApiResponseBody | undefined;
+  private responseBody: ApiResponseBody | null | undefined;
 
   constructor(private readonly request: APIRequestContext) {}
 
@@ -45,21 +36,60 @@ export class EcommercePage {
     await this.readResponse(this.request.get(`/products/${this.productId}`));
   }
 
-  setCartRequest(userId: number, productId: number, quantity: number): void {
-    this.cartRequest = { userId, productId, quantity };
+  setCreateProductRequest(title: string, price: number): void {
+    this.createProductRequest =
+      title === "malformed" ? undefined : { title, price };
   }
 
-  async addProductToCart(): Promise<void> {
-    const cartRequest = this.getCartRequest();
+  async createProduct(): Promise<void> {
+    if (!this.createProductRequest) {
+      await this.readResponse(
+        this.request.post("/products/add", {
+          headers: { "Content-Type": "application/json" },
+          data: "{ invalid"
+        })
+      );
+      return;
+    }
+
     await this.readResponse(
-      this.request.post("/carts", {
-        data: {
-          userId: cartRequest.userId,
-          products: [
-            { id: cartRequest.productId, quantity: cartRequest.quantity }
-          ]
-        }
-      })
+      this.request.post("/products/add", { data: this.createProductRequest })
+    );
+  }
+
+  setProductUpdateRequest(title: string, price: number): void {
+    this.productUpdateRequest = { title, price };
+  }
+
+  async replaceProduct(): Promise<void> {
+    const productId = this.getProductId();
+    const body = this.productUpdateRequest;
+    if (!body) {
+      throw new Error("Set the product update request before replacing a product.");
+    }
+    await this.readResponse(
+      this.request.put(`/products/${productId}`, { data: body })
+    );
+  }
+
+  setProductPatchRequest(price: number): void {
+    this.productPatchRequest = { price };
+  }
+
+  async patchProduct(): Promise<void> {
+    const productId = this.getProductId();
+    const body = this.productPatchRequest;
+    if (!body) {
+      throw new Error("Set the product patch request before updating a product.");
+    }
+    await this.readResponse(
+      this.request.patch(`/products/${productId}`, { data: body })
+    );
+  }
+
+  async deleteProduct(): Promise<void> {
+    await this.readResponse(
+      this.request.delete(`/products/${this.getProductId()}`)
     );
   }
 
@@ -71,28 +101,19 @@ export class EcommercePage {
     assert.equal(this.getResponseBody().id, expectedProductId);
   }
 
-  assertCartContainsProduct(
-    expectedUserId: number,
-    expectedProductId: number,
-    expectedQuantity: number
-  ): void {
-    const cart = this.getResponseBody();
-    assert.equal(cart.userId, expectedUserId);
-    assert.ok(cart.products, "Cart response should contain products.");
-
-    const product = cart.products.find(
-      ({ id, productId }) => (productId ?? id) === expectedProductId
-    );
-    assert.ok(
-      product,
-      `Cart request should contain product ${expectedProductId}.`
-    );
-    assert.equal(product.quantity, expectedQuantity);
-  }
-
   private async readResponse(responsePromise: Promise<APIResponse>): Promise<void> {
     this.response = await responsePromise;
-    this.responseBody = await this.response.json();
+    const text = await this.response.text();
+    if (!text) {
+      this.responseBody = null;
+      return;
+    }
+
+    try {
+      this.responseBody = JSON.parse(text) as ApiResponseBody;
+    } catch {
+      this.responseBody = null;
+    }
   }
 
   private getResponse(): APIResponse {
@@ -111,12 +132,11 @@ export class EcommercePage {
     return this.responseBody;
   }
 
-  private getCartRequest(): CartRequest {
-    if (!this.cartRequest) {
-      throw new Error("Set the cart request before adding a product.");
+  private getProductId(): number {
+    if (this.productId === undefined) {
+      throw new Error("Set a product id before using the product.");
     }
-
-    return this.cartRequest;
+    return this.productId;
   }
 }
 
@@ -125,7 +145,7 @@ export interface ApiContext extends IWorld {
   ecommercePage: EcommercePage;
 }
 
-const baseURL = process.env.API_BASE_URL ?? "https://fakestoreapi.com";
+const baseURL = process.env.API_BASE_URL ?? "https://dummyjson.com";
 
 setDefaultTimeout(15000);
 

@@ -4,17 +4,14 @@
   "private": true,
   "description": "BDD API automation using Cucumber, Playwright, and TypeScript",
   "scripts": {
-    "test": "cucumber-js --config cucumber.js && allure generate ./allure-results --clean -o ./reports/allure-report && mchr",
-    "report": "mchr",
-    "allure:report": "allure generate ./allure-results --clean -o ./reports/allure-report",
-    "allure:open": "allure open ./reports/allure-report",
+    "test": "cucumber-js --config cucumber.js && npm run multi:report",
+    "report": "npm run multi:report",
+    "multi:report": "tsx scripts/generate-multi-report.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^12.2.0",
     "@types/node": "^24.0.0",
-    "allure": "^3.34.1",
-    "allure-cucumberjs": "^3.17.0",
     "multiple-cucumber-html-reporter": "^4.8.0",
     "playwright": "^1.56.0",
     "tsx": "^4.20.0",
