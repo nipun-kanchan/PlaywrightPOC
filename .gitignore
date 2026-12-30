@@ -1,0 +1,9 @@
+node_modules/
+dist/
+reports/*.json
+reports/*.html
+reports/cucumber-json/
+reports/multi-report/
+reports/junit.xml
+reports/allure-report/
+allure-results/
