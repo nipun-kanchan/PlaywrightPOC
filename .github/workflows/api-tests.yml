@@ -1,0 +1,90 @@
+name: Playwright API Tests
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      feature:
+        description: Feature to run
+        required: true
+        default: full-suite
+        type: choice
+        options:
+          - full-suite
+          - get-product
+          - post-product
+          - put-product
+          - patch-product
+          - delete-product
+      environment:
+        description: Target environment
+        required: true
+        default: tst
+        type: choice
+        options:
+          - dev
+          - tst
+          - uat
+          - no-env
+      api_base_url:
+        description: API base URL
+        required: false
+        default: https://dummyjson.com
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run API tests
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || 'https://dummyjson.com' }}
+          TEST_FEATURE: ${{ inputs.feature || 'full-suite' }}
+          TEST_ENVIRONMENT: ${{ inputs.environment || 'tst' }}
+        shell: bash
+        run: |
+          if [ "$TEST_FEATURE" = "full-suite" ]; then
+            npm test
+            test_status=$?
+          else
+            npx cucumber-js --config cucumber.js --profile "$TEST_FEATURE"
+            test_status=$?
+          fi
+
+          npm run multi:report
+          report_status=$?
+
+          if [ "$test_status" -ne 0 ]; then
+            exit "$test_status"
+          fi
+          exit "$report_status"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-api-report
+          path: |
+            reports/
+            allure-results/
+          if-no-files-found: warn
